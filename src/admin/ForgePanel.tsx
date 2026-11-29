@@ -87,7 +87,7 @@ function Jobs({ jobs }: { jobs: Job[] }) {
         <div key={j.id} className="p-3 flex flex-wrap gap-x-4 gap-y-1 items-center">
           <span className={`text-xs px-2 py-0.5 rounded-full ${j.status === "done" ? "bg-emerald-500/15 text-emerald-600" : j.status === "failed" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>{j.status}</span>
           <span className="font-medium">{j.topic}</span>
-          <span className="text-slate-500">{j.exam} · {j.programs}/{j.count} in queue</span>
+          <span className="text-slate-500">{j.exam} · {j.programs} generated · {j.count} requested</span>
           {j.summary?.writers && <span className="text-xs text-slate-500">writers {Object.entries(j.summary.writers).map(([k, v]) => `${k}×${v}`).join(", ")}</span>}
           {j.summary?.blocked_writers && Object.keys(j.summary.blocked_writers).length > 0 &&
             <span className="text-xs text-amber-600" title={JSON.stringify(j.summary.blocked_writers)}>fell back from {Object.keys(j.summary.blocked_writers).join(", ")}</span>}
