@@ -13,13 +13,13 @@ type Draft = Omit<QDraft, "options"> & { hints?: string[] | null; concepts?: str
 type Prog = {
   id: string; status: string; slug: string; exam: string; qtype: string; job_id?: string; blind_status?: string | null;
   draft: Draft; review_note?: string | null; created_at: string;
-  provenance: { writer?: string; solver?: string; blind?: { status?: string; answer?: unknown; working?: string; reason?: string };
+  provenance: { writer?: string; writer_alias?: string; writer_group?: string; writer_fallback?: boolean; solver?: string; blind?: { status?: string; answer?: unknown; working?: string; reason?: string };
     attempts?: { n: number; writer?: string; stage?: string; error?: string }[]; problems?: string[]; target?: { brief?: string } };
 };
 type Job = {
   id: string; status: string; topic: string; exam: string; count: number; types: string[]; programs: number;
   created_at: string; run_url?: string | null; error?: string | null;
-  summary?: { accepted?: number; planned?: number; writers?: Record<string, number>; blocked_writers?: Record<string, string>; outcomes?: Record<string, number> } | null;
+  summary?: { accepted?: number; planned?: number; writers?: Record<string, number>; writer_fallbacks?: Record<string, number>; blocked_writers?: Record<string, string>; outcomes?: Record<string, number> } | null;
 };
 
 const EXAMS = ["GATE_PH", "JAM_PH", "CSIR_NET_PS", "TIFR_GS", "JEST_PH", "BARC_OCES"];
@@ -88,7 +88,9 @@ function Jobs({ jobs }: { jobs: Job[] }) {
           <span className={`text-xs px-2 py-0.5 rounded-full ${j.status === "done" ? "bg-emerald-500/15 text-emerald-600" : j.status === "failed" ? "bg-red-500/15 text-red-500" : "bg-amber-500/15 text-amber-600"}`}>{j.status}</span>
           <span className="font-medium">{j.topic}</span>
           <span className="text-slate-500">{j.exam} · {j.programs} generated · {j.count} requested</span>
-          {j.summary?.writers && <span className="text-xs text-slate-500">writers {Object.entries(j.summary.writers).map(([k, v]) => `${k}×${v}`).join(", ")}</span>}
+          {j.summary?.writers && <span className="text-xs text-slate-500" title="Model that wrote the accepted programs. Jobs before Dec 2026 recorded the gateway alias that was asked for, not the model that answered.">written by {Object.entries(j.summary.writers).map(([k, v]) => `${k}×${v}`).join(", ")}</span>}
+          {j.summary?.writer_fallbacks && Object.keys(j.summary.writer_fallbacks).length > 0 &&
+            <span className="text-xs text-amber-600" title="The gateway served these from another model than the one asked for">gateway fallback {Object.entries(j.summary.writer_fallbacks).map(([k, v]) => `${k}×${v}`).join(", ")}</span>}
           {j.summary?.blocked_writers && Object.keys(j.summary.blocked_writers).length > 0 &&
             <span className="text-xs text-amber-600" title={JSON.stringify(j.summary.blocked_writers)}>fell back from {Object.keys(j.summary.blocked_writers).join(", ")}</span>}
           {j.error && <span className="text-xs text-red-500">{j.error.slice(0, 120)}</span>}
@@ -128,7 +130,8 @@ function ProgramCard({ p, onChanged }: { p: Prog; onChanged: () => void }) {
     <div className={`rounded-xl border p-4 text-sm space-y-2 ${p.status === "needs_review" ? "border-amber-500/50" : "border-slate-200 dark:border-slate-800"}`}>
       <div className="flex flex-wrap gap-2 text-xs text-slate-500 items-center">
         <span className="font-mono">{p.slug}</span><span>· {p.exam} · {d.type} · {d.difficulty}</span>
-        <span>· writer {p.provenance?.writer || "?"}</span>
+        <span title={p.provenance?.writer_alias ? `asked for ${p.provenance.writer_alias}` : undefined}>· written by {p.provenance?.writer || "?"}
+          {p.provenance?.writer_fallback && <span className="text-amber-600"> (gateway fallback from {p.provenance.writer_alias})</span>}</span>
         <span className={blind?.status === "agree" ? "text-emerald-600" : "text-amber-600"}>· blind solve ({p.provenance?.solver}): {blind?.status || "none"}</span>
         {p.status === "needs_review" && <span className="flex items-center gap-1 text-amber-600"><AlertTriangle size={12} /> needs review</span>}
         {p.status !== "pending" && p.status !== "needs_review" && <span className="font-semibold">{p.status}</span>}
