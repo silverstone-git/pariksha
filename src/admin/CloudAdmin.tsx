@@ -20,7 +20,7 @@ type Q = {
 };
 
 const slugify = (t: string) => t.trim().replace(/ /g, "_").toLowerCase();
-const input = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm";
+const input = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 px-3 py-2 text-sm";
 const small = "!px-3 !py-1.5 text-sm";
 
 function SignIn({ error }: { error: string }) {
@@ -312,7 +312,7 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
 
   const total = rows.reduce((a, r) => a + r.count, 0);
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto text-slate-800 dark:text-slate-100">
       {header}
       <div className="flex gap-1 mb-6 border-b border-slate-200 dark:border-slate-800">
         {([["bank", "Question bank"], ["forge", "Verified generation"], ["types", "Exam types"], ["community", "Community exams"]] as const).map(([k, label]) => (
