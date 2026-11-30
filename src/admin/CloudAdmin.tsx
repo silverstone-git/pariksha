@@ -11,6 +11,7 @@ import { adminFetch, completeSignIn, getSession, signOut, startGoogleSignIn, typ
 import { QuestionForm, emptyQuestion, toDraft, toPayload, type QDraft } from "./QuestionForm";
 import { CommunityPanel, PresetsPanel } from "./ExamsAdmin";
 import { ForgePanel } from "./ForgePanel";
+import { PastPapersPanel } from "./PastPapersPanel";
 
 type TopicRow = { name: string; slug: string; count: number };
 type Q = {
@@ -251,7 +252,7 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = React.useState<TopicRow[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [panel, setPanel] = React.useState<{ kind: "generate" | "view" | "upload" | "add"; topic: string | null } | { kind: "new" } | null>(null);
-  const [tab, setTab] = React.useState<"bank" | "forge" | "types" | "community">("bank");
+  const [tab, setTab] = React.useState<"bank" | "forge" | "pyq" | "types" | "community">("bank");
 
   React.useEffect(() => {
     completeSignIn()
@@ -315,12 +316,13 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
     <div className="p-4 sm:p-6 max-w-5xl mx-auto text-slate-800 dark:text-slate-100">
       {header}
       <div className="flex gap-1 mb-6 border-b border-slate-200 dark:border-slate-800">
-        {([["bank", "Question bank"], ["forge", "Verified generation"], ["types", "Exam types"], ["community", "Community exams"]] as const).map(([k, label]) => (
+        {([["bank", "Question bank"], ["forge", "Verified generation"], ["pyq", "Past papers"], ["types", "Exam types"], ["community", "Community exams"]] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2 text-sm -mb-px border-b-2 ${tab === k ? "border-teal-500 text-teal-600 dark:text-teal-400" : "border-transparent text-slate-500"}`}>{label}</button>
         ))}
       </div>
       {tab === "forge" && <ForgePanel topics={rows.map(r => r.name)} group={group} />}
+      {tab === "pyq" && <PastPapersPanel />}
       {tab === "types" && <PresetsPanel groups={groups} />}
       {tab === "community" && <CommunityPanel />}
       {tab === "bank" && <>
