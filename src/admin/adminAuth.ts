@@ -79,7 +79,8 @@ export async function completeSignIn(): Promise<AdminSession | null> {
 export async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const r = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { ...(init.body ? { "Content-Type": "application/json" } : {}), ...authHeaders(), ...(init.headers || {}) },
+    // JSON bodies only: FormData uploads set their own multipart boundary
+    headers: { ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}), ...authHeaders(), ...(init.headers || {}) },
   });
   if (r.status === 401) {
     signOut();
