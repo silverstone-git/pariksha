@@ -8,6 +8,7 @@ import { API_BASE_URL, SUBJECT_GROUPS, fetchSubjectGroups, generatePresetExam, r
 import type { QuestionType } from "../types";
 import { adminFetch } from "./adminAuth";
 import { QuestionForm, toDraft, toPayload, type QDraft } from "./QuestionForm";
+import { TranslateButton } from "./TranslatePanel";
 
 export type PresetSection = {
   name: string;
@@ -350,6 +351,7 @@ function ExamModerator({ id, onBack, onDeleted }: { id: string; onBack: () => vo
       <div className="flex flex-wrap gap-2">
         <input value={title} onChange={e => setTitle(e.target.value)} className={`${input} flex-1 min-w-[12rem]`} />
         <Button className={small} onClick={rename} disabled={!title.trim() || title === exam.exam_title}><Save size={14} /> Rename</Button>
+        <TranslateButton scope={{ exams: [id], entities: ["question"] }} what={`"${exam.exam_title}"`} />
         <Button variant="danger" className={small} onClick={remove}><Trash2 size={14} /> Delete exam</Button>
       </div>
       {msg && <p>{msg}</p>}

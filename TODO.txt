@@ -12,9 +12,12 @@ Last updated: 2026-12-01. The cross-project roadmap is ../outstagram-web/TODO.md
   katex.renderToString(segment, {throwOnError: true}) for every $..$ / $$..$$ / \(..\) segment of stem, options,
   explanation and hints; list the issues on every review card (Forge, Past papers, Cloud, question editor) and
   ask for confirmation before publishing anything that has issues.
-- **Translate button [PLANNED]:** languages plan ../outstagram_mobile/docs/i18n.md Phase 2: a Translate dialog with
-  one checkbox per enabled language wherever content is prepared, and a Translations tab (jobs, progress, flagged
-  items, side-by-side editor).
+- **Translate button [DONE 2026-12-01]:** languages plan ../outstagram_mobile/docs/i18n.md Phase 2.
+  `src/admin/TranslatePanel.tsx`: a Translate dialog (one checkbox per enabled language, optional redo) on
+  published past papers, Verified generation (all approved), community exams and each bank question; a
+  Translations tab (coverage, jobs + progress + cancel, "Start worker", flagged / reported / hidden lists,
+  side-by-side editor that saves as reviewed). Publishing a paper / approving a forge question queues
+  translations automatically on the server.
 
 ## 1. Advanced Exam Engine (Sections, MSQs, NATs) [COMPLETED]
 The engine has been architecturally rewritten to support complex scientific exam formats.

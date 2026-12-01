@@ -7,6 +7,7 @@ import { Upload, Loader2, RefreshCw, FileText, AlertTriangle, Check, Trash2, Ext
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { adminFetch } from "./adminAuth";
+import { TranslateButton } from "./TranslatePanel";
 
 type Opt = { label: number; value: string; figure_url?: string };
 type Q = {
@@ -259,6 +260,7 @@ function Review({ jobId, onBack }: { jobId: string; onBack: () => void }) {
         <span className="font-semibold">{job.payload?.paper.title || job.doc_id}</span>
         <span className={`text-xs px-2 py-0.5 rounded-full ${chip(job.status)}`}>{job.status}</span>
         <span className="flex-1" />
+        {job.status === "published" && <TranslateButton scope={{ papers: [job.doc_id], entities: ["pyq_question"] }} what={job.doc_id} />}
         <Button className={small} disabled={busy || job.status !== "review" || !qs.length} onClick={publish}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Publish</Button>
       </div>
       <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
