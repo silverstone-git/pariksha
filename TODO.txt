@@ -1,5 +1,21 @@
 # Pariksha - Pending Tasks & Known Limitations
 
+Last updated: 2026-12-01. The cross-project roadmap is ../outstagram-web/TODO.md; agent rules are in
+../outstagram_mobile/AGENTS.md section 0 (merging allowed, bold changes welcome).
+
+## 0. Open admin work (do next)
+- **LaTeX render check before publishing [OPEN, high]:** today only forge drafts get regex checks (unbalanced $,
+  leftover placeholders, glued numbers, garbled units) and past papers check $ balance in the stem. Manual
+  add/edit (QuestionForm), Cloud generation and JSON upload get nothing, and nothing runs KaTeX:
+  `components/Latex.tsx` renders with throwOnError: false, so a broken formula only shows up red in the preview.
+  Plan: `src/admin/latexLint.ts` -> `latexIssues(text)` = run the same clean-up as Latex.tsx, then
+  katex.renderToString(segment, {throwOnError: true}) for every $..$ / $$..$$ / \(..\) segment of stem, options,
+  explanation and hints; list the issues on every review card (Forge, Past papers, Cloud, question editor) and
+  ask for confirmation before publishing anything that has issues.
+- **Translate button [PLANNED]:** languages plan ../outstagram_mobile/docs/i18n.md Phase 2: a Translate dialog with
+  one checkbox per enabled language wherever content is prepared, and a Translations tab (jobs, progress, flagged
+  items, side-by-side editor).
+
 ## 1. Advanced Exam Engine (Sections, MSQs, NATs) [COMPLETED]
 The engine has been architecturally rewritten to support complex scientific exam formats.
 - **Completed**: Core types, Normalization layer, UI for sections, and MSQ/NAT support.
@@ -23,6 +39,9 @@ The system now uses a structured API for managing and sampling questions.
   - Automates Cloudflare R2 image hosting with public read access.
 
 ## 4. Scientific Visualization & R2 Hosting (Infrastructure)
+- **Resolved (2026-11-25):** public assets live in the `pariksha` bucket behind the custom domain
+  https://outsiebucket.aryan.cfd (r2.dev URL disabled); user media stays in the private `outstagram` bucket.
+  The notes below are background.
 The multimodal generator uses Cloudflare R2 to host scientific diagrams.
 - **Current State**: Images are uploaded to a dedicated `pariksha` bucket with public dev URLs.
 - **Key Insight (The 401 Issue)**: Cloudflare R2 does **not** support S3-style Object ACLs (`public-read`). Public access must be enabled at the **Bucket Level** via the Cloudflare Dashboard.
