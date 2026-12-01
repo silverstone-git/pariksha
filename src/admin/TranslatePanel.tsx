@@ -107,7 +107,7 @@ export function TranslateDialog({ scope, what, onClose }: { scope: Scope; what: 
                 <input type="checkbox" checked={picked.has(l.code)} onChange={e => {
                   const s = new Set(picked); if (e.target.checked) s.add(l.code); else s.delete(l.code); setPicked(s);
                 }} />
-                {l.name} <span className="text-slate-500">({l.native})</span>
+                {l.native.startsWith(l.name) ? l.native : `${l.name} (${l.native})`}
               </label>
             ))}
           </div>
