@@ -4,7 +4,7 @@
 // look at (flagged by the checks, hidden by user reports, reported) and a side-by-side editor. An edit is saved as
 // "reviewed" and later jobs leave it alone unless the English changes.
 import React from "react";
-import { Languages, Loader2, RefreshCw, X, AlertTriangle, Check, Save } from "lucide-react";
+import { Languages, Loader2, RefreshCw, X, AlertTriangle, Check, Save, Play } from "lucide-react";
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { API_BASE_URL } from "../utils";
@@ -19,7 +19,7 @@ type Job = {
   id: string; langs: string[]; scope: Scope; status: string; model?: string; error?: string | null;
   progress: Record<string, { total: number; done: number; flagged: number }>;
   usage: { calls?: number; prompt_tokens?: number; completion_tokens?: number };
-  created_by?: string; created_at: string; finished_at?: string | null;
+  created_by?: string; created_at: string; updated_at: string; finished_at?: string | null;
 };
 type Item = { entity: string; id: string; lang: string; status: string; issues?: string[] | null; reports: number; fields: string[]; updated_at: string };
 type Detail = {
@@ -32,6 +32,8 @@ type Coverage = Record<string, { name: string; entities: Record<string, { items:
 const input = "rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm";
 const small = "!px-3 !py-1.5 text-sm";
 const ACTIVE = new Set(["pending", "queued", "running"]);
+const RUNNING = new Set(["queued", "running"]);
+const STUCK_MS = 15 * 60 * 1000; // matches the server: no progress report for this long = the worker stopped
 const ENTITY_NAME: Record<string, string> = { question: "Question bank", pyq_question: "Past papers" };
 
 async function detail(r: Response) {
@@ -69,13 +71,14 @@ export function TranslateDialog({ scope, what, onClose }: { scope: Scope; what: 
   const [langs, setLangs] = React.useState<Lang[] | null>(null);
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [redo, setRedo] = React.useState(false);
+  const [startNow, setStartNow] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState("");
   const [job, setJob] = React.useState<Job | null>(null);
   React.useEffect(() => { targetLanguages().then(ls => { setLangs(ls); setPicked(new Set(ls.map(l => l.code))); }); }, []);
   // follow the job while the dialog is open
   React.useEffect(() => {
-    if (!job || !ACTIVE.has(job.status)) return;
+    if (!job || !RUNNING.has(job.status)) return;
     const t = setTimeout(async () => {
       const r = await adminFetch(`/api/translate/jobs/${job.id}`);
       if (r.ok) setJob(await r.json());
@@ -87,9 +90,13 @@ export function TranslateDialog({ scope, what, onClose }: { scope: Scope; what: 
     const r = await adminFetch("/api/translate/jobs", { method: "POST", body: JSON.stringify({ langs: [...picked], scope: { ...scope, redo } }) });
     setBusy(false);
     if (!r.ok) { setMsg(await detail(r)); return; }
-    const j = await r.json();
-    setJob(j);
-    setMsg("Queued. It starts when an admin presses Start in the outstagram admin → Translations.");
+    const j: Job = await r.json();
+    if (!startNow) { setJob(j); setMsg("Queued as pending: start it in the Translations tab."); return; }
+    const s = await adminFetch(`/api/translate/jobs/${j.id}/start`, { method: "POST" });
+    const started = s.ok ? await s.json() : null;
+    setJob({ ...j, status: "queued" });
+    setMsg(!started ? await detail(s) : started.dispatched ? "Started: the translation worker is running."
+      : "Queued, but the worker didn't start (TRANSLATE_JOB not set on the server?).");
   };
   const line = job ? jobLine(job) : null;
   return (
@@ -114,6 +121,10 @@ export function TranslateDialog({ scope, what, onClose }: { scope: Scope; what: 
           <label className="flex items-center gap-2 text-sm mb-4 text-slate-600 dark:text-slate-400">
             <input type="checkbox" checked={redo} onChange={e => setRedo(e.target.checked)} />
             Redo machine translations that are already up to date (reviewed edits are kept)
+          </label>
+          <label className="flex items-center gap-2 text-sm mb-4 -mt-2 text-slate-600 dark:text-slate-400">
+            <input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />
+            Start now (otherwise it waits as pending in the Translations tab)
           </label>
           {!job && <Button className={small} disabled={busy || picked.size === 0} onClick={go}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Languages size={14} />} Translate</Button>}
         </>}
@@ -226,21 +237,34 @@ export function TranslationsPanel() {
   }, [status]);
   React.useEffect(() => { loadJobs(); loadCov(); targetLanguages().then(ls => { setLangs(ls); setLookupLang(ls[0]?.code || ""); }); }, [loadJobs, loadCov]);
   React.useEffect(() => { loadItems(); }, [loadItems]);
-  const active = jobs.some(j => ACTIVE.has(j.status));
+  const active = jobs.some(j => RUNNING.has(j.status));
   React.useEffect(() => {
     if (!active) return;
     const t = setInterval(loadJobs, 5000);
     return () => clearInterval(t);
   }, [active, loadJobs]);
 
-  const cancel = async (id: string) => { await adminFetch(`/api/translate/jobs/${id}/cancel`, { method: "POST" }); loadJobs(); };
+  const [busyJob, setBusyJob] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const act = async (id: string, what: "start" | "resume" | "restart" | "cancel") => {
+    if (what === "restart" && !confirm("Run this job again from the start? Only what still needs work is sent.")) return;
+    setBusyJob(id + what); setNote("");
+    const r = await adminFetch(id ? `/api/translate/jobs/${id}/${what}` : "/api/translate/jobs/start", { method: "POST" });
+    const j = r.ok ? await r.json() : null;
+    setBusyJob("");
+    if (!j) setNote(await detail(r));
+    else if (what !== "cancel" && j.dispatched === false) setNote("Queued, but the worker didn't start (TRANSLATE_JOB not set on the server?).");
+    loadJobs();
+  };
+  const pending = jobs.filter(j => j.status === "pending").length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Button className={small} onClick={() => setAll(true)}><Languages size={14} /> Translate everything missing</Button>
-        <span className="text-sm text-slate-500">Jobs start from the outstagram admin → Translations.</span>
+        <Button variant="secondary" className={small} disabled={!pending || !!busyJob} onClick={() => act("", "start")}><Play size={14} /> Start all pending ({pending})</Button>
         <Button variant="secondary" className={small} onClick={() => { loadJobs(); loadCov(); loadItems(); }}><RefreshCw size={14} /> Refresh</Button>
+        {note && <span className="text-sm text-amber-600">{note}</span>}
       </div>
       {all && <TranslateDialog scope={{}} what="all questions (bank + past papers)" onClose={() => { setAll(false); loadJobs(); }} />}
 
@@ -285,7 +309,21 @@ export function TranslationsPanel() {
                 <span className="text-xs text-slate-500">{j.created_by} · {new Date(j.created_at + "Z").toLocaleString()}</span>
                 {j.error && <span className="text-xs text-red-500 w-full">{j.error}</span>}
                 <div className="flex-1" />
-                {ACTIVE.has(j.status) && <button className="text-xs text-red-500" onClick={() => cancel(j.id)}>cancel</button>}
+                {(() => {
+                  const stuck = j.status === "running" && Date.now() - new Date(j.updated_at + "Z").getTime() > STUCK_MS;
+                  const btn = (what: "start" | "resume" | "restart" | "cancel", label: string, cls = "text-teal-600 dark:text-teal-400") => (
+                    <button key={what} disabled={!!busyJob} className={`text-xs font-medium ${cls} disabled:opacity-40`} onClick={() => act(j.id, what)}>
+                      {busyJob === j.id + what ? <Loader2 size={12} className="inline animate-spin" /> : label}
+                    </button>
+                  );
+                  return <span className="flex gap-3">
+                    {stuck && <span className="text-xs text-amber-600">no progress for 15 min</span>}
+                    {j.status === "pending" && btn("start", "start")}
+                    {(j.status === "failed" || j.status === "cancelled" || stuck) && btn("resume", "resume")}
+                    {(j.status === "done" || j.status === "failed" || j.status === "cancelled" || stuck) && btn("restart", "restart", "text-slate-500")}
+                    {ACTIVE.has(j.status) && btn("cancel", "cancel", "text-red-500")}
+                  </span>;
+                })()}
               </div>
             );
           })}
