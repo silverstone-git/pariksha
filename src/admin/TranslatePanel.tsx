@@ -4,7 +4,7 @@
 // look at (flagged by the checks, hidden by user reports, reported) and a side-by-side editor. An edit is saved as
 // "reviewed" and later jobs leave it alone unless the English changes.
 import React from "react";
-import { Languages, Loader2, RefreshCw, X, AlertTriangle, Check, Save, Play } from "lucide-react";
+import { Languages, Loader2, RefreshCw, X, AlertTriangle, Check, Save } from "lucide-react";
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { API_BASE_URL } from "../utils";
@@ -31,7 +31,7 @@ type Coverage = Record<string, { name: string; entities: Record<string, { items:
 
 const input = "rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm";
 const small = "!px-3 !py-1.5 text-sm";
-const ACTIVE = new Set(["queued", "running"]);
+const ACTIVE = new Set(["pending", "queued", "running"]);
 const ENTITY_NAME: Record<string, string> = { question: "Question bank", pyq_question: "Past papers" };
 
 async function detail(r: Response) {
@@ -89,7 +89,7 @@ export function TranslateDialog({ scope, what, onClose }: { scope: Scope; what: 
     if (!r.ok) { setMsg(await detail(r)); return; }
     const j = await r.json();
     setJob(j);
-    setMsg(j.dispatched ? "Queued; the translation worker has started." : "Queued. The worker didn't start automatically: use \"Start worker\" in the Translations tab.");
+    setMsg("Queued. It starts when an admin presses Start in the outstagram admin → Translations.");
   };
   const line = job ? jobLine(job) : null;
   return (
@@ -208,7 +208,6 @@ export function TranslationsPanel() {
   const [lookup, setLookup] = React.useState("");
   const [lookupLang, setLookupLang] = React.useState("");
   const [langs, setLangs] = React.useState<Lang[]>([]);
-  const [msg, setMsg] = React.useState("");
   const [all, setAll] = React.useState(false);
 
   const loadJobs = React.useCallback(async () => {
@@ -235,19 +234,13 @@ export function TranslationsPanel() {
   }, [active, loadJobs]);
 
   const cancel = async (id: string) => { await adminFetch(`/api/translate/jobs/${id}/cancel`, { method: "POST" }); loadJobs(); };
-  const start = async () => {
-    const r = await adminFetch("/api/translate/jobs/start", { method: "POST" });
-    const j = r.ok ? await r.json() : null;
-    setMsg(!j ? await detail(r) : j.queued === 0 ? "Nothing is queued." : j.dispatched ? `Worker started for ${j.queued} queued job(s).` : "Couldn't start the worker (TRANSLATE_JOB not set on the server?).");
-  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Button className={small} onClick={() => setAll(true)}><Languages size={14} /> Translate everything missing</Button>
-        <Button variant="secondary" className={small} onClick={start}><Play size={14} /> Start worker</Button>
+        <span className="text-sm text-slate-500">Jobs start from the outstagram admin → Translations.</span>
         <Button variant="secondary" className={small} onClick={() => { loadJobs(); loadCov(); loadItems(); }}><RefreshCw size={14} /> Refresh</Button>
-        {msg && <span className="text-sm">{msg}</span>}
       </div>
       {all && <TranslateDialog scope={{}} what="all questions (bank + past papers)" onClose={() => { setAll(false); loadJobs(); }} />}
 
