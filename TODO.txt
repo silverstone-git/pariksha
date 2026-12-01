@@ -13,11 +13,12 @@ Last updated: 2026-12-01. The cross-project roadmap is ../outstagram-web/TODO.md
   explanation and hints; list the issues on every review card (Forge, Past papers, Cloud, question editor) and
   ask for confirmation before publishing anything that has issues.
 - **Translate button [DONE 2026-12-01]:** languages plan ../outstagram_mobile/docs/i18n.md Phase 2.
-  `src/admin/TranslatePanel.tsx`: a Translate dialog (one checkbox per enabled language, optional redo) on
+  `src/admin/TranslatePanel.tsx`: a Translate dialog (one checkbox per enabled language, redo, "Start now") on
   published past papers, Verified generation (all approved), community exams and each bank question; a
-  Translations tab (coverage, jobs + progress + cancel, "Start worker", flagged / reported / hidden lists,
-  side-by-side editor that saves as reviewed). Publishing a paper / approving a forge question queues
-  translations automatically on the server.
+  Translations tab where the pariksha admin runs the jobs (user decision 2026-12-01): start / start all pending /
+  resume (failed, cancelled or stuck 15 min: finished items are skipped) / restart (fresh plan) / cancel, progress,
+  coverage, flagged / reported / hidden lists and a side-by-side editor that saves as reviewed. Publishing a paper
+  or approving forge questions queues a pending job (not started).
 
 ## 1. Advanced Exam Engine (Sections, MSQs, NATs) [COMPLETED]
 The engine has been architecturally rewritten to support complex scientific exam formats.
