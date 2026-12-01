@@ -7,6 +7,7 @@ import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { adminFetch } from "./adminAuth";
 import { QuestionForm, toDraft, toPayload, type QDraft } from "./QuestionForm";
+import { TranslateButton } from "./TranslatePanel";
 
 type Opt = { label: number; value: string; misconception_id?: string; feedback?: string };
 type Draft = Omit<QDraft, "options"> & { hints?: string[] | null; concepts?: string[] | null; options: Opt[] | null };
@@ -208,6 +209,7 @@ export function ForgePanel({ topics, group }: { topics: string[]; group: string 
           <button key={k} onClick={() => { setStatus(k); setPage(0); }} className={`px-3 py-1 rounded-full text-sm ${status === k ? "bg-teal-500 text-white" : "bg-slate-200 dark:bg-slate-800"}`}>{label}</button>
         ))}
         <span className="flex-1" />
+        <TranslateButton scope={{ verified_only: true, entities: ["question"] }} what="all approved (verified) questions" />
         <Button variant="secondary" className={small} onClick={load}><RefreshCw size={14} /> Refresh</Button>
       </div>
       {!data ? <Loader2 className="animate-spin mx-auto" /> : data.programs.length === 0 ? <p className="text-sm text-slate-500">Nothing here.</p> : (

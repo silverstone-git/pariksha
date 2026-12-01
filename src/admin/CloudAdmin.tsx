@@ -12,6 +12,7 @@ import { QuestionForm, emptyQuestion, toDraft, toPayload, type QDraft } from "./
 import { CommunityPanel, PresetsPanel } from "./ExamsAdmin";
 import { ForgePanel } from "./ForgePanel";
 import { PastPapersPanel } from "./PastPapersPanel";
+import { TranslateButton, TranslationsPanel } from "./TranslatePanel";
 
 type TopicRow = { name: string; slug: string; count: number };
 type Q = {
@@ -151,6 +152,7 @@ function QuestionsPanel({ slug, onChanged }: { slug: string; onChanged: () => vo
             <span className="flex gap-3">
               <button onClick={() => setEditing(toDraft(q))} className="text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1"><Pencil size={12} /> edit</button>
               <button onClick={() => del(q.id)} className="text-red-500 hover:underline flex items-center gap-1"><Trash2 size={12} /> delete</button>
+              {q.id && <TranslateButton compact className="!p-0" scope={{ ids: [q.id], entities: ["question"] }} what="this question" />}
             </span>
           </div>
           <Latex>{q.question}</Latex>
@@ -252,7 +254,7 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = React.useState<TopicRow[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [panel, setPanel] = React.useState<{ kind: "generate" | "view" | "upload" | "add"; topic: string | null } | { kind: "new" } | null>(null);
-  const [tab, setTab] = React.useState<"bank" | "forge" | "pyq" | "types" | "community">("bank");
+  const [tab, setTab] = React.useState<"bank" | "forge" | "pyq" | "types" | "community" | "translations">("bank");
 
   React.useEffect(() => {
     completeSignIn()
@@ -316,7 +318,7 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
     <div className="p-4 sm:p-6 max-w-5xl mx-auto text-slate-800 dark:text-slate-100">
       {header}
       <div className="flex gap-1 mb-6 border-b border-slate-200 dark:border-slate-800">
-        {([["bank", "Question bank"], ["forge", "Verified generation"], ["pyq", "Past papers"], ["types", "Exam types"], ["community", "Community exams"]] as const).map(([k, label]) => (
+        {([["bank", "Question bank"], ["forge", "Verified generation"], ["pyq", "Past papers"], ["types", "Exam types"], ["community", "Community exams"], ["translations", "Translations"]] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2 text-sm -mb-px border-b-2 ${tab === k ? "border-teal-500 text-teal-600 dark:text-teal-400" : "border-transparent text-slate-500"}`}>{label}</button>
         ))}
@@ -325,6 +327,7 @@ export default function CloudAdmin({ onBack }: { onBack: () => void }) {
       {tab === "pyq" && <PastPapersPanel />}
       {tab === "types" && <PresetsPanel groups={groups} />}
       {tab === "community" && <CommunityPanel />}
+      {tab === "translations" && <TranslationsPanel />}
       {tab === "bank" && <>
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <select value={group} onChange={e => { setGroup(e.target.value); setPanel(null); }} className={`${input} !w-auto`}>
