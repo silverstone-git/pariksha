@@ -14,14 +14,25 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "https://outsi
 //   RESOLVED: API_BASE_URL
 // });
 
+// Topic groups: "neet_ug_biology" -> exam "neet_ug" + subject "biology", shown as "NEET UG · Biology".
+const EXAM_LABELS: Record<string, string> = {
+  pg_physics: "PG Physics (GATE / CSIR NET / TIFR / JEST)",
+  jee_main: "JEE Main", neet_ug: "NEET UG", cuet_ug: "CUET UG",
+  cbse_board_exam_10: "CBSE Class 10", cbse_board_exam_12: "CBSE Class 12",
+};
+
+export const examOfGroup = (group: string): string =>
+  Object.keys(EXAM_LABELS).filter(k => group === k || group.startsWith(k + "_")).sort((a, b) => b.length - a.length)[0] ?? group;
+
+const titleWords = (s: string): string =>
+  s.split('_').filter(Boolean).map(w => (w.length <= 2 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(' ');
+
 export const formatGroupLabel = (group: string): string => {
-  return group
-    .split('_')
-    .map(word => {
-      if (word.length <= 2) return word.toUpperCase();
-      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-    })
-    .join(' ');
+  const exam = examOfGroup(group);
+  const label = EXAM_LABELS[exam];
+  if (!label) return titleWords(group);
+  const subject = titleWords(group.slice(exam.length + 1));
+  return subject ? `${label} · ${subject}` : label;
 };
 
 /**
@@ -467,3 +478,4 @@ export const resolveImagePath = (path: string | undefined): string => {
   const publicUrl = import.meta.env.VITE_API_R2_PUBLIC_ENDPOINT || "https://outsiebucket.aryan.cfd";
   return `${publicUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 };
+
