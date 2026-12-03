@@ -52,6 +52,7 @@ import {
   generatePresetExam,
   isLocalhost,
   formatGroupLabel,
+  examOfGroup,
   resolveImagePath,
   type CustomConfig,
 } from "./utils";
@@ -696,9 +697,19 @@ const AutoGenerateExamModal: React.FC<{
   const handleServerPreset = async (p: ServerPreset) => {
     setIsGenerating(true);
     try {
-      const config = await generatePresetExam("CUSTOM", { sections: p.sections.map(s => ({ ...s, maxAttempts: s.maxAttempts ?? undefined })) }, p.group);
-      config.name = p.name;
-      config.settings = { ...config.settings!, timerHours: Math.floor(p.duration_minutes / 60), timerMinutes: p.duration_minutes % 60 };
+      // The server samples the paper (sections may draw from several topic groups, e.g. NEET's three subjects).
+      const r = await fetch(`${API_BASE_URL}/api/exam_presets/${p.preset_id}/build`);
+      if (!r.ok) throw new Error(`build ${r.status}`);
+      const built = await r.json();
+      const config: ExamConfig = {
+        name: p.name,
+        sections: built.sections.map((s: any) => ({
+          id: s.id, name: s.name, questions: s.questions, marking: s.marking,
+          maxAttempts: s.maxAttempts ?? undefined, allowedTypes: s.allowedTypes,
+        })),
+        settings: { timerHours: Math.floor(p.duration_minutes / 60), timerMinutes: p.duration_minutes % 60,
+                    shuffleQuestions: true, shuffleOptions: true },
+      };
       const found = (config.sections || []).reduce((a, s) => a + s.questions.length, 0);
       if (found === 0) {
         alert("No questions found for this exam type yet.");
@@ -1103,7 +1114,7 @@ const AutoGenerateExamModal: React.FC<{
             disabled={isGenerating}
             className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-medium outline-none focus:border-blue-500 min-w-[200px] disabled:opacity-50 dark:text-white"
           >
-            {groups.map(g => <option key={g} value={g}>{g.replace(/_/g, ' ').toUpperCase()}</option>)}
+            {groups.map(g => <option key={g} value={g}>{formatGroupLabel(g)}</option>)}
           </select>
         </div>
 
@@ -1123,9 +1134,9 @@ const AutoGenerateExamModal: React.FC<{
             </div>
             )}
 
-            {serverPresets.some(p => p.group === selectedGroup) && (
+            {serverPresets.some(p => examOfGroup(p.group) === examOfGroup(selectedGroup)) && (
               <div className="grid md:grid-cols-2 gap-4 mb-6 relative z-0">
-                {serverPresets.filter(p => p.group === selectedGroup).map(p => (
+                {serverPresets.filter(p => examOfGroup(p.group) === examOfGroup(selectedGroup)).map(p => (
                   <button
                     key={p.preset_id}
                     onClick={() => handleServerPreset(p)}
