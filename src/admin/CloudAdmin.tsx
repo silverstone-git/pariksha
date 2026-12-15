@@ -2,10 +2,11 @@
 // short-lived admin token from Google sign-in (see adminAuth.ts); the dev-server-only tools
 // (local bank, ChromaDB indexing) stay in AdminDashboard.tsx.
 import React from "react";
-import { ArrowLeft, LogOut, RefreshCw, Sparkles, Eye, Upload, Trash2, Plus, ShieldCheck, Loader2, Pencil, Download, FilePlus } from "lucide-react";
+import { ArrowLeft, LogOut, RefreshCw, Sparkles, Eye, Upload, Trash2, Plus, ShieldCheck, Loader2, Pencil, Download, FilePlus, AlertTriangle } from "lucide-react";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Latex } from "../components/Latex";
+import { issuesConfirm, questionLatexIssues, type LatexOption } from "../latexCheck";
 import { API_BASE_URL } from "../utils";
 import { adminFetch, completeSignIn, getSession, signOut, startGoogleSignIn, type AdminSession } from "./adminAuth";
 import { QuestionForm, emptyQuestion, toDraft, toPayload, type QDraft } from "./QuestionForm";
@@ -20,7 +21,20 @@ type Q = {
   id: string; type: string; difficulty: string; question: string; explanation: string;
   options?: { label: number; value: string }[] | null; answer_label?: number | null;
   answer_labels?: number[] | null; answer_value?: string | null; answer_range?: { min?: number; max?: number } | null;
+  hints?: string[] | null;
 };
+
+/** LaTeX issues across a list of question-like objects (generation response, JSON upload), prefixed #n. */
+function listLatexIssues(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const out: string[] = [];
+  list.forEach((q, i) => {
+    if (!q || typeof q !== "object") return;
+    const o = q as { question?: string; options?: LatexOption[]; explanation?: string; hints?: string[] };
+    for (const x of questionLatexIssues(o)) out.push(`#${i + 1}: ${x}`);
+  });
+  return out;
+}
 
 const slugify = (t: string) => t.trim().replace(/ /g, "_").toLowerCase();
 const input = "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 px-3 py-2 text-sm";
@@ -71,6 +85,8 @@ function GeneratePanel({ topics, group, onDone }: { topics: string[]; group: str
           const d = await r.json();
           added += d.saved?.added ?? 0;
           setLog(l => l + `${d.questions.length} valid, ${d.rejected.length} rejected, ${d.saved?.added ?? 0} new · ${d.sources?.length ?? 0} KB sources (${d.retrieval_method || "no retrieval"}, skill ${d.skill})\n`);
+          const gi = listLatexIssues(d.questions);
+          if (gi.length > 0) setLog(l => l + `  LaTeX issues (${gi.length}): ${gi.slice(0, 5).join("; ")}${gi.length > 5 ? " …" : ""}\n`);
         }
       }
       setLog(l => l + `\nDone: ${added} new questions saved.\n`);
@@ -146,7 +162,9 @@ function QuestionsPanel({ slug, onChanged }: { slug: string; onChanged: () => vo
   const pages = Math.max(1, Math.ceil(data.total / per));
   return (
     <div className="space-y-3">
-      {data.questions.map((q, i) => (
+      {data.questions.map((q, i) => {
+        const latex = questionLatexIssues({ question: q.question, options: q.options, explanation: q.explanation, hints: q.hints });
+        return (
         <div key={q.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-sm">
           <div className="flex justify-between gap-2 text-xs text-slate-500 mb-1">
             <span>#{page * per + i + 1} · {q.type} · {q.difficulty}</span>
@@ -156,6 +174,12 @@ function QuestionsPanel({ slug, onChanged }: { slug: string; onChanged: () => vo
               {q.id && <TranslateButton compact className="!p-0" scope={{ ids: [q.id], entities: ["question"] }} what="this question" />}
             </span>
           </div>
+          {latex.length > 0 && (
+            <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1 mb-1" data-testid="latex-issues">
+              <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {latex.length} LaTeX issue{latex.length > 1 ? "s" : ""}</div>
+              {latex.map((x, j) => <div key={j} className="break-words">{x}</div>)}
+            </div>
+          )}
           <Latex>{q.question}</Latex>
           {q.options?.length ? (
             <ol className="list-[upper-alpha] ml-5 mt-1">{q.options.map(o => <li key={o.label}><Latex>{o.value}</Latex></li>)}</ol>
@@ -163,7 +187,8 @@ function QuestionsPanel({ slug, onChanged }: { slug: string; onChanged: () => vo
           <p className="mt-1 text-teal-600 dark:text-teal-400">Answer: {answerText(q)}</p>
           <details className="mt-1 text-slate-600 dark:text-slate-400"><summary className="cursor-pointer">Explanation</summary><Latex>{q.explanation}</Latex></details>
         </div>
-      ))}
+        );
+      })}
       <div className="flex items-center gap-3 text-sm">
         <Button variant="secondary" className={small} disabled={page === 0} onClick={() => setPage(p => p - 1)}>Prev</Button>
         <span>{page + 1} / {pages} ({data.total})</span>
@@ -180,6 +205,8 @@ function UploadPanel({ slug, onDone }: { slug: string; onDone: () => void }) {
       const parsed = JSON.parse(await f.text());
       const qs = Array.isArray(parsed) ? parsed : parsed.questions;
       if (!Array.isArray(qs)) throw new Error("Expected an array of questions (or {questions: [...]})");
+      const latex = listLatexIssues(qs);
+      if (latex.length > 0 && !confirm(issuesConfirm("Add anyway?", latex, 12))) { setMsg("Cancelled: fix the LaTeX and upload again."); return; }
       const r = await adminFetch(`/api/question_bank/topics/${encodeURIComponent(slug)}`, { method: "PATCH", body: JSON.stringify(qs) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : `Upload failed (${r.status})`);

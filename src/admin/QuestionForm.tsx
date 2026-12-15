@@ -1,9 +1,10 @@
 // Edit or add one question with a live LaTeX preview. Used for bank questions (PUT/POST to outsie)
 // and for questions stored inside legacy community exams (onSave just returns the object).
 import React from "react";
-import { Plus, Trash2, Save, Loader2 } from "lucide-react";
+import { Plus, Trash2, Save, Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
+import { issuesConfirm, questionLatexIssues } from "../latexCheck";
 
 export type QDraft = {
   id?: string;
@@ -59,6 +60,10 @@ export function QuestionForm({ initial, onSave, onCancel, saveLabel = "Save" }: 
   const [busy, setBusy] = React.useState(false);
   const set = (patch: Partial<QDraft>) => setD(prev => ({ ...prev, ...patch }));
   const opts = d.options ?? [];
+  const issues = React.useMemo(
+    () => questionLatexIssues({ question: d.question, options: d.options, explanation: d.explanation }),
+    [d.question, d.options, d.explanation],
+  );
 
   const setType = (type: QDraft["type"]) => {
     const options = type === "NAT" ? d.options : (d.options?.length ? d.options : emptyQuestion().options);
@@ -67,6 +72,7 @@ export function QuestionForm({ initial, onSave, onCancel, saveLabel = "Save" }: 
   };
 
   const save = async () => {
+    if (issues.length > 0 && !confirm(issuesConfirm("Save anyway?", issues))) return;
     setBusy(true);
     setErr("");
     const e = await onSave(d).catch((x: Error) => x.message);
@@ -115,6 +121,12 @@ export function QuestionForm({ initial, onSave, onCancel, saveLabel = "Save" }: 
         <label className="block">Explanation
           <textarea rows={4} value={d.explanation} onChange={e => set({ explanation: e.target.value })} className={input} />
         </label>
+        {issues.length > 0 && (
+          <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1" data-testid="latex-issues">
+            <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {issues.length} LaTeX issue{issues.length > 1 ? "s" : ""}</div>
+            {issues.map((x, i) => <div key={i} className="break-words">{x}</div>)}
+          </div>
+        )}
         {err && <p className="text-red-500">{err}</p>}
         <div className="flex gap-2">
           <Button onClick={save} disabled={busy} className="!px-4 !py-2 text-sm">{busy ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />} {saveLabel}</Button>

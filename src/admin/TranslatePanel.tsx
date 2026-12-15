@@ -8,6 +8,7 @@ import { Languages, Loader2, RefreshCw, X, AlertTriangle, Check, Save, Play } fr
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { API_BASE_URL } from "../utils";
+import { fieldsLatexIssues, issuesConfirm } from "../latexCheck";
 import { adminFetch } from "./adminAuth";
 
 type Lang = { code: string; name: string; native: string };
@@ -169,6 +170,7 @@ function Editor({ entity, id, lang, onSaved, onClose }: { entity: string; id: st
     setDraft(init);
   }, [entity, id, lang]);
   React.useEffect(() => { load(); }, [load]);
+  const draftLatex = React.useMemo(() => fieldsLatexIssues(draft), [draft]);
   const save = async () => {
     if (!d) return;
     const changed: Record<string, string | string[]> = {};
@@ -176,6 +178,8 @@ function Editor({ entity, id, lang, onSaved, onClose }: { entity: string; id: st
       if (JSON.stringify(v) !== JSON.stringify(d.fields[k]) || d.stale.includes(k)) changed[k] = v;
     }
     if (!Object.keys(changed).length) { setMsg("Nothing changed."); return; }
+    const changedLatex = fieldsLatexIssues(changed);
+    if (changedLatex.length > 0 && !confirm(issuesConfirm("Save anyway?", changedLatex))) return;
     const r = await adminFetch(`/api/translate/items/${entity}/${encodeURIComponent(id)}/${lang}`, { method: "PUT", body: JSON.stringify({ fields: changed }) });
     if (!r.ok) { setMsg(await detail(r)); return; }
     setMsg("Saved as reviewed."); setEditing(false); await load(); onSaved();
@@ -203,6 +207,12 @@ function Editor({ entity, id, lang, onSaved, onClose }: { entity: string; id: st
         <button onClick={onClose} className="text-slate-500"><X size={18} /></button>
       </div>
       {d.issues?.length ? <div className="text-sm text-amber-600 dark:text-amber-400 mb-2">{d.issues.map((x, i) => <div key={i}><AlertTriangle size={12} className="inline" /> {x}</div>)}</div> : null}
+      {draftLatex.length > 0 && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1 mb-2" data-testid="latex-issues">
+          <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {draftLatex.length} LaTeX issue{draftLatex.length > 1 ? "s" : ""}</div>
+          {draftLatex.map((x, i) => <div key={i} className="break-words">{x}</div>)}
+        </div>
+      )}
       {d.reports.filter(r => !r.resolved).map((r, i) => <div key={i} className="text-sm text-red-500">Report{r.field ? ` (${r.field})` : ""}: {r.note || "no note"}</div>)}
       {rows.map(r => <Field key={r.key} label={r.label} en={r.en} value={r.get()} onChange={r.set} editing={editing} />)}
       {msg && <p className="text-sm mt-2">{msg}</p>}

@@ -8,12 +8,14 @@ import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
 import { adminFetch } from "./adminAuth";
 import { TranslateButton } from "./TranslatePanel";
+import { issuesConfirm, questionLatexIssues } from "../latexCheck";
 
 type Opt = { label: number; value: string; figure_url?: string };
 type Q = {
   id: string; number: string; section: string; type: "MCQ" | "MSQ" | "NAT" | string; marks: number; negative: number;
   question: string; options?: Opt[] | null; answer_label?: number | null; answer_labels?: number[] | null;
   answer_range?: { min: number; max: number } | null; answer_value?: string | null; answer_source?: string;
+  explanation?: string | null; hints?: string[] | null;
   image_path?: string | null; figures?: { url: string; where?: string }[] | null; topic?: string | null;
 };
 type ReviewNote = { issues?: string[]; notes?: string[]; pages?: number[]; evidence?: Record<string, unknown> | null; edited?: boolean; printed_number?: string };
@@ -153,6 +155,10 @@ function QuestionReview({ jobId, q, note, pageUrls, editable, onSaved }:
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
   const issues = note?.issues || [];
+  const latex = React.useMemo(
+    () => questionLatexIssues({ question: q.question, options: q.options, explanation: q.explanation, hints: q.hints }),
+    [q.question, q.options, q.explanation, q.hints],
+  );
   const save = async (patch: Partial<Q>) => {
     setBusy(true); setErr("");
     const r = await adminFetch(`/api/pyq-import/jobs/${jobId}/questions/${encodeURIComponent(q.id)}`, { method: "PUT", body: JSON.stringify(patch) });
@@ -182,6 +188,12 @@ function QuestionReview({ jobId, q, note, pageUrls, editable, onSaved }:
         {pages.length > 0 && <button className="flex items-center gap-1 hover:text-teal-500" onClick={() => setShowPage(s => !s)}><ImageIcon size={12} /> page {pages.join(", ")}</button>}
       </div>
       {issues.map((x, i) => <p key={i} className="text-xs text-amber-700 dark:text-amber-400 flex gap-1"><AlertTriangle size={12} className="shrink-0 mt-0.5" />{x}</p>)}
+      {latex.length > 0 && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1" data-testid="latex-issues">
+          <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {latex.length} LaTeX issue{latex.length > 1 ? "s" : ""}</div>
+          {latex.map((x, i) => <div key={i} className="break-words">{x}</div>)}
+        </div>
+      )}
       {(note?.notes || []).map((x, i) => <p key={`n${i}`} className="text-xs text-slate-500" title="A clear majority of the key readers agreed; the dissent is shown for reference">{x}</p>)}
       {showPage && pages.map(p => pageUrls[p - 1] && <img key={p} src={pageUrls[p - 1]} alt={`page ${p}`} className="w-full max-w-2xl rounded border border-slate-300 dark:border-slate-700 bg-white" />)}
       <div className="text-sm"><Latex>{q.question}</Latex></div>
@@ -241,10 +253,13 @@ function Review({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   if (!job) return <div className="py-8 text-center"><Loader2 className="animate-spin inline" /> {msg}</div>;
   const qs = job.payload?.questions || [];
   const review = job.review || {};
-  const flagged = qs.filter(q => (review[q.id]?.issues || []).length);
-  const shown = flaggedOnly ? flagged : [...flagged, ...qs.filter(q => !(review[q.id]?.issues || []).length)];
+  const latexByQ = new Map(qs.map(q => [q.id, questionLatexIssues({ question: q.question, options: q.options, explanation: q.explanation, hints: q.hints })]));
+  const latexAll = qs.flatMap(q => (latexByQ.get(q.id) || []).map(x => `${q.number}: ${x}`));
+  const flagged = qs.filter(q => (review[q.id]?.issues || []).length || (latexByQ.get(q.id) || []).length);
+  const shown = flaggedOnly ? flagged : [...flagged, ...qs.filter(q => !(review[q.id]?.issues || []).length && !(latexByQ.get(q.id) || []).length)];
   const keyed = qs.filter(q => answerText(q) !== "—").length;
   const publish = async () => {
+    if (latexAll.length > 0 && !confirm(issuesConfirm("Publish anyway?", latexAll))) return;
     if (!confirm(`Publish ${job.doc_id} (${qs.length} questions, ${keyed} with a key) to PYQ mode?`)) return;
     setBusy(true);
     const r = await adminFetch(`/api/pyq-import/jobs/${jobId}/publish`, { method: "POST" });
@@ -265,6 +280,7 @@ function Review({ jobId, onBack }: { jobId: string; onBack: () => void }) {
       </div>
       <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
         <span>{qs.length} questions · {keyed} with a key · key source: {job.payload?.paper.key_source}</span>
+        {latexAll.length > 0 && <span className="text-amber-600 dark:text-amber-400">{latexAll.length} LaTeX issue{latexAll.length > 1 ? "s" : ""}</span>}
         {rep.key_mode && <span>key mode: {rep.key_mode}</span>}{!!rep.pages && <span>{rep.pages} pages{rep.kind ? ` (${rep.kind})` : ""}</span>}
         {!!rep.segment_failed_pages && <span className="text-red-500">{rep.segment_failed_pages} pages failed to extract</span>}
         {!!rep.number_gaps?.length && <span className="text-amber-600 dark:text-amber-400">missing numbers: {rep.number_gaps.join(", ")}</span>}
