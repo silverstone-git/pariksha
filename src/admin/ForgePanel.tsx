@@ -8,6 +8,7 @@ import { Latex } from "../components/Latex";
 import { adminFetch } from "./adminAuth";
 import { QuestionForm, toDraft, toPayload, type QDraft } from "./QuestionForm";
 import { TranslateButton } from "./TranslatePanel";
+import { issuesConfirm, questionLatexIssues } from "../latexCheck";
 
 type Opt = { label: number; value: string; misconception_id?: string; feedback?: string };
 type Draft = Omit<QDraft, "options"> & { hints?: string[] | null; concepts?: string[] | null; options: Opt[] | null };
@@ -112,7 +113,12 @@ function ProgramCard({ p, onChanged }: { p: Prog; onChanged: () => void }) {
   const [showTrace, setShowTrace] = React.useState(false);
   const d = p.draft;
   const correct = new Set(d.type === "MSQ" ? d.answer_labels || [] : d.answer_label ? [d.answer_label] : []);
+  const latex = React.useMemo(
+    () => questionLatexIssues({ question: d.question, options: d.options, explanation: d.explanation, hints: d.hints }),
+    [d.question, d.options, d.explanation, d.hints],
+  );
   const act = async (what: "approve" | "reject") => {
+    if (what === "approve" && latex.length > 0 && !confirm(issuesConfirm("Approve anyway?", latex))) return;
     setBusy(what); setErr("");
     const r = await adminFetch(`/api/forge/programs/${p.id}/${what}`, { method: "POST", body: JSON.stringify({ note: note || null }) });
     setBusy("");
@@ -138,6 +144,12 @@ function ProgramCard({ p, onChanged }: { p: Prog; onChanged: () => void }) {
         {p.status !== "pending" && p.status !== "needs_review" && <span className="font-semibold">{p.status}</span>}
       </div>
       {(p.provenance?.problems || []).map((x, i) => <div key={i} className="text-xs text-red-500">{x}</div>)}
+      {latex.length > 0 && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1" data-testid="latex-issues">
+          <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {latex.length} LaTeX issue{latex.length > 1 ? "s" : ""}</div>
+          {latex.map((x, i) => <div key={i} className="break-words">{x}</div>)}
+        </div>
+      )}
       <Latex>{d.question}</Latex>
       {d.options?.length ? (
         <div className="space-y-1">

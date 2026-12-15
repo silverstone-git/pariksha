@@ -1,9 +1,10 @@
 // Admin tabs for exams: exam types (server presets), building + publishing an exam, and community
 // exam moderation. All writes go through adminFetch (outsie admin token).
 import React from "react";
-import { Loader2, Pencil, Trash2, Plus, Sparkles, Send, Save, ChevronLeft } from "lucide-react";
+import { Loader2, Pencil, Trash2, Plus, Sparkles, Send, Save, ChevronLeft, AlertTriangle } from "lucide-react";
 import { Button } from "../components/Button";
 import { Latex } from "../components/Latex";
+import { issuesConfirm, questionLatexIssues } from "../latexCheck";
 import { API_BASE_URL, SUBJECT_GROUPS, fetchSubjectGroups, generatePresetExam, robustJsonParse } from "../utils";
 import type { QuestionType } from "../types";
 import { adminFetch } from "./adminAuth";
@@ -209,6 +210,13 @@ export function PresetsPanel({ groups }: { groups: string[] }) {
       const total = sections.reduce((a, s) => a + s.questions.length, 0);
       const wanted = p.sections.reduce((a, s) => a + Object.values(s.topicWeights).reduce((x, y) => x + y, 0), 0);
       if (total === 0) throw new Error("No questions found. Top up the bank first.");
+      const latex = sections.flatMap(s => s.questions.flatMap(q =>
+        questionLatexIssues(q).map(x => `${s.name}${q.id ? ` (${q.id})` : ""}: ${x}`)));
+      if (latex.length > 0) {
+        for (const x of latex.slice(0, 20)) append(`LaTeX: ${x}\n`);
+        if (latex.length > 20) append(`LaTeX: ... and ${latex.length - 20} more\n`);
+        if (!confirm(issuesConfirm("Publish anyway?", latex))) { append("Cancelled.\n"); return; }
+      }
       if (total < wanted && !confirm(`Only ${total} of ${wanted} questions are available. Publish anyway?`)) { setLog(l => l + "Cancelled.\n"); return; }
       const r = await fetch(`${API_BASE_URL}/pariksha`, {
         method: "POST",
@@ -357,16 +365,25 @@ function ExamModerator({ id, onBack, onDeleted }: { id: string; onBack: () => vo
       {msg && <p>{msg}</p>}
       <p className="text-slate-500">{qs.length} questions · {bankQuestions.length ? "from the question bank" : "stored in the exam"}</p>
       {qs.length === 0 && !bankQuestions.length && <p className="text-amber-500">Couldn't read questions from this exam's JSON.</p>}
-      {qs.map((q, i) => (
+      {qs.map((q, i) => {
+        const latex = questionLatexIssues({ question: q.question, options: q.options, explanation: q.explanation, hints: q.hints });
+        return (
         <div key={q.id || i} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
           <div className="flex justify-between text-xs text-slate-500 mb-1">
             <span>#{i + 1} · {(q.type || "MCQ").toUpperCase()} · {q.topic}</span>
             <button className="flex items-center gap-1 hover:text-teal-500"
               onClick={() => setEditing({ where: bankQuestions.length ? "bank" : "json", index: i, q: toDraft(q) })}><Pencil size={12} /> edit</button>
           </div>
+          {latex.length > 0 && (
+            <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400 space-y-1 mb-1" data-testid="latex-issues">
+              <div className="font-semibold flex items-center gap-1"><AlertTriangle size={12} /> {latex.length} LaTeX issue{latex.length > 1 ? "s" : ""}</div>
+              {latex.map((x, j) => <div key={j} className="break-words">{x}</div>)}
+            </div>
+          )}
           <Latex>{q.question}</Latex>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
