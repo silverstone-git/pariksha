@@ -119,11 +119,13 @@ export function latexIssues(parts: LatexPart[]): string[] {
 }
 
 export type LatexOption = string | { label?: number; value?: string | null; feedback?: string | null } | null | undefined;
+export type LatexKeyEquation = { latex?: string | null; name?: string | null; when?: string | null };
 export type LatexQuestion = {
   question?: string | null;
   options?: LatexOption[] | null;
   explanation?: string | null;
   hints?: (string | null | undefined)[] | null;
+  key_equations?: LatexKeyEquation[] | null;
 };
 
 /** Issues for a question: stem, options (and option feedback), explanation and hints. */
@@ -139,6 +141,11 @@ export function questionLatexIssues(q: LatexQuestion): string[] {
   });
   parts.push({ label: "Explanation", text: q.explanation });
   (q.hints || []).forEach((h, i) => parts.push({ label: `Hint ${i + 1}`, text: h }));
+  (q.key_equations || []).forEach((eq, i) => {
+    if (eq?.latex) parts.push({ label: `Key equation ${i + 1}`, text: `$$${eq.latex}$$` });
+    if (eq?.name) parts.push({ label: `Key equation ${i + 1} name`, text: eq.name });
+    if (eq?.when) parts.push({ label: `Key equation ${i + 1} when`, text: eq.when });
+  });
   return latexIssues(parts);
 }
 

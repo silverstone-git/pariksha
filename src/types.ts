@@ -5,6 +5,12 @@ export interface Option {
   value: string;
 }
 
+export interface KeyEquation {
+  latex: string;
+  name: string;
+  when: string;
+}
+
 export interface Question {
   id?: string; // Optional for backward compatibility
   type?: QuestionType; // Defaults to MCQ if undefined
@@ -18,6 +24,9 @@ export interface Question {
   difficulty?: 'easy' | 'medium' | 'hard';
   explanation: string;
   image_path?: string;
+  key_equations?: KeyEquation[];
+  hints?: string[];
+  explanation_source?: 'official' | 'ai' | 'coaching';
 }
 
 export interface ExamSection {
