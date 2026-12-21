@@ -391,8 +391,24 @@ export const generatePresetExam = async (preset: ExamPreset, customConfig?: Cust
   };
 };
 
+/** Rich exam fields (docs/PARIKSHA_EXAM_SET_ARCHITECTURE.md): optional, but when present they must have
+ *  the shape outstagram-server stores in pyqquestion (hints: string[], key_equations: [{latex, name?, when?}],
+ *  explanation_source: official | ai | coaching). */
+export const richFieldsValid = (q: any): boolean => {
+  if (q.hints != null && !(Array.isArray(q.hints) && q.hints.every((h: any) => typeof h === "string"))) return false;
+  if (q.key_equations != null) {
+    if (!Array.isArray(q.key_equations)) return false;
+    const ok = q.key_equations.every((e: any) => e && typeof e === "object" && typeof e.latex === "string" && e.latex.trim() !== ""
+      && (e.name == null || typeof e.name === "string") && (e.when == null || typeof e.when === "string"));
+    if (!ok) return false;
+  }
+  if (q.explanation_source != null && !["official", "ai", "coaching"].includes(q.explanation_source)) return false;
+  return true;
+};
+
 export const isValidQuestion = (q: any): q is Question => {
   if (typeof q.question !== "string" || typeof q.topic !== "string" || typeof q.explanation !== "string") return false;
+  if (!richFieldsValid(q)) return false;
   
   const type = q.type || "MCQ";
   if (type === "MCQ") {
